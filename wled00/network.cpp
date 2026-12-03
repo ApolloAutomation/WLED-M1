@@ -421,7 +421,8 @@ void WiFiEvent(WiFiEvent_t event)
   switch (event) {
     case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
       // AP client disconnected
-      if (--apClients == 0 && isWiFiConfigured()) forceReconnect = true; // no clients reconnect WiFi if awailable
+      if (apClients > 0) apClients--;
+      if (apClients == 0 && isWiFiConfigured()) forceReconnect = true; // no clients reconnect WiFi if available
       DEBUG_PRINTF_P(PSTR("WiFi-E: AP Client Disconnected (%d) @ %lus.\n"), (int)apClients, millis()/1000);
       break;
     case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
@@ -475,9 +476,12 @@ void WiFiEvent(WiFiEvent_t event)
       DEBUG_PRINTLN(F("WiFi-E: AP Stopped"));
       break;
     #if defined(WLED_USE_ETHERNET)
-    case ARDUINO_EVENT_ETH_START:
+    case ARDUINO_EVENT_ETH_START: { // occurs before physical link connection and before ETH_CONNECTED
       DEBUG_PRINTLN(F("ETH-E: Started"));
-      break;
+      char ethHostname[64] = {'\0'};
+      getWLEDhostname(ethHostname, sizeof(ethHostname), true);
+      ETH.setHostname(ethHostname); // hostname must be set _before_ ETH connects (fixes #5831)
+    } break;
     case ARDUINO_EVENT_ETH_CONNECTED:
       {
       DEBUG_PRINTLN(F("ETH-E: Connected"));
