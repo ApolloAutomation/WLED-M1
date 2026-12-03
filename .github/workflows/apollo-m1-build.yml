@@ -40,7 +40,7 @@ jobs:
         run: pio pkg list -e apollo_m1
       - name: Package test images
         run: |
-          pip install esptool==4.7.4
+          pip install "esptool~=4.7.0"  # deps for the packaged tasmota esptool 4.7.4
           pio pkg install -e apollo_m1 -t "tasmota/tool-mklittlefs@^3.2.0"
           apollo/build_artifacts.sh --skip-pio
       - uses: actions/upload-artifact@v4
