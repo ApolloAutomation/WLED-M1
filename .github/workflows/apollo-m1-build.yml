@@ -1,13 +1,15 @@
 name: Apollo M-1 build
 
-# Builds the apollo_m1 env (the firmware Apollo ships) for every change to the product
-# branch and every pull request into it. Upstream's WLED CI does not build this env.
-# No secrets are used and the token is read-only. The ELF and map are kept for 90 days.
+# Builds the apollo_m1 env (the firmware Apollo ships) for every change to main or beta
+# and every pull request into them, then packages flashable test images
+# (M-1_full_install.bin, M-1_ota.bin, ELF, SHA256SUMS) as a 90-day artifact.
+# Upstream's WLED CI does not build this env. No secrets; read-only token.
+# Test images only: releases follow apollo/RELEASE_CHECKLIST.md.
 on:
   push:
-    branches: [m1-wled-update, main]
+    branches: [main, beta]
   pull_request:
-    branches: [m1-wled-update, main]
+    branches: [main, beta]
   workflow_dispatch:
 
 permissions:
@@ -36,13 +38,13 @@ jobs:
         run: pio run -e apollo_m1
       - name: Resolved libraries
         run: pio pkg list -e apollo_m1
+      - name: Package test images
+        run: |
+          pip install esptool==4.7.4
+          pio pkg install -e apollo_m1 -t "tasmota/tool-mklittlefs@^3.2.0"
+          apollo/build_artifacts.sh --skip-pio
       - uses: actions/upload-artifact@v4
         with:
-          name: apollo_m1-${{ github.sha }}
+          name: M-1_test_images-${{ github.sha }}
           retention-days: 90
-          path: |
-            .pio/build/apollo_m1/firmware.bin
-            .pio/build/apollo_m1/firmware.elf
-            .pio/build/apollo_m1/firmware.map
-            .pio/build/apollo_m1/bootloader.bin
-            .pio/build/apollo_m1/partitions.bin
+          path: apollo/out/
