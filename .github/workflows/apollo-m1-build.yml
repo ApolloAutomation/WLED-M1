@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tags, to compare apollo/fs with m1-b8
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -41,9 +43,17 @@ jobs:
       - name: Package test images
         run: |
           pip install "esptool~=4.7.0"  # deps for the packaged tasmota esptool 4.7.4
-          pio pkg install -e apollo_m1 -t "tasmota/tool-mklittlefs@^3.2.0"
+          pio pkg install --no-save -e apollo_m1 -t "tasmota/tool-mklittlefs@^3.2.0"
+          FS=""
+          if git diff --quiet m1-b8 HEAD -- apollo/fs; then  # reuse the gated b8 filesystem
+            gh release download m1-b8 -R "$GITHUB_REPOSITORY" -p M-1_full_install.bin -D /tmp/b8
+            python3 -c "d=open('/tmp/b8/M-1_full_install.bin','rb').read(); open('/tmp/b8/littlefs.bin','wb').write(d[0x610000:])"
+            FS="--littlefs /tmp/b8/littlefs.bin"
+          fi
           git status --porcelain --untracked-files=no  # shows files the build touched
-          apollo/build_artifacts.sh --skip-pio --allow-dirty  # test images only
+          apollo/build_artifacts.sh --skip-pio --allow-dirty $FS  # test images only
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with:
           name: M-1_test_images-${{ github.sha }}
